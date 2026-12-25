@@ -210,7 +210,8 @@ export default async (req) => {
     return json({ error: message, defi: nouveauDefi(key) }, 403);
   };
 
-  if (data["bot-field"]) return refuser("champ piège", "Envoi refusé.");
+  // Pas de champ piège : le remplissage automatique des navigateurs le complétait
+  // et de vrais lecteurs étaient pris pour des robots.
 
   const email = String(data.email || "").trim().toLowerCase();
   if (email.length > 254 || !/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(email)) {

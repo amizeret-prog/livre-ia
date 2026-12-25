@@ -438,11 +438,10 @@
         <p class="lf-sub">Une adresse email, et c'est parti.</p>
         <form class="news-form" id="newsForm" novalidate>
           <label for="newsEmail" style="position:absolute;left:-9999px">Votre email</label>
-          <input type="text" id="newsHp" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
           <input type="email" id="newsEmail" name="email" placeholder="votre@email.fr" autocomplete="email" required>
           <div id="newsDefi" hidden style="flex-basis:100%">
             <label for="newsReponse" id="newsQuestion" style="display:block;margin:4px 0 8px;font-size:15px"></label>
-            <input type="text" id="newsReponse" inputmode="numeric" maxlength="2" autocomplete="off" placeholder="Votre réponse en chiffres" style="width:100%">
+            <input type="text" id="newsReponse" name="calcul-anti-robot" data-lpignore="true" data-1p-ignore inputmode="numeric" maxlength="2" autocomplete="off" placeholder="Votre réponse en chiffres" style="width:100%">
           </div>
           <button type="submit" class="btn btn-ember">Recevoir les 10 pages</button>
         </form>
@@ -918,8 +917,7 @@
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        email: email, jeton: jeton, reponse: nrep.value.trim(),
-        'bot-field': document.getElementById('newsHp').value
+        email: email, jeton: jeton, reponse: nrep.value.trim()
       })
     })
     .then(function(r){ return r.json(); })
