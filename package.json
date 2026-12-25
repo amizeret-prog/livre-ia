@@ -1,7 +1,6 @@
 {
   "name": "livre-ia",
   "version": "1.0.0",
-  "type": "module",
   "dependencies": {
     "resend": "^4.0.0",
     "@netlify/blobs": "^11.1.15"
