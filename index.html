@@ -440,6 +440,10 @@
           <label for="newsEmail" style="position:absolute;left:-9999px">Votre email</label>
           <input type="text" id="newsHp" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
           <input type="email" id="newsEmail" name="email" placeholder="votre@email.fr" autocomplete="email" required>
+          <div id="newsDefi" hidden style="flex-basis:100%">
+            <label for="newsReponse" id="newsQuestion" style="display:block;margin:4px 0 8px;font-size:15px"></label>
+            <input type="text" id="newsReponse" inputmode="numeric" maxlength="2" autocomplete="off" placeholder="Votre réponse en chiffres" style="width:100%">
+          </div>
           <button type="submit" class="btn btn-ember">Recevoir les 10 pages</button>
         </form>
         <p class="news-note" id="newsNote">Envoi immédiat. Vos données restent les vôtres.</p>
@@ -867,31 +871,79 @@
   var nform = document.getElementById('newsForm');
   var nnote = document.getElementById('newsNote');
   var nbtn  = nform.querySelector('button');
+  var nmail = document.getElementById('newsEmail');
+  var nrep  = document.getElementById('newsReponse');
+  var jeton = null, defiEnCours = null;
+
+  function note(texte, couleur){ nnote.textContent = texte; nnote.style.color = couleur; }
+
+  /* Petite question anti-robots, fournie et vérifiée par le serveur */
+  function poserDefi(d){
+    jeton = d.jeton;
+    document.getElementById('newsQuestion').textContent = 'Pour écarter les robots : ' + d.question;
+    document.getElementById('newsDefi').hidden = false;
+    nrep.value = '';
+  }
+  function chargerDefi(){
+    if(jeton) return Promise.resolve();
+    if(!defiEnCours){
+      defiEnCours = fetch('/api/extrait', { cache:'no-store' })
+        .then(function(r){ if(!r.ok) throw new Error('http'); return r.json(); })
+        .then(poserDefi)
+        .finally(function(){ defiEnCours = null; });
+    }
+    return defiEnCours;
+  }
+  nmail.addEventListener('focus', function(){ chargerDefi().catch(function(){}); });
+
   nform.addEventListener('submit', function(e){
     e.preventDefault();
-    var email = document.getElementById('newsEmail').value.trim();
+    var email = nmail.value.trim();
     if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){
-      nnote.textContent = "Vérifiez votre adresse email."; nnote.style.color = "#A16A22"; return;
+      note("Vérifiez votre adresse email.", "#A16A22"); return;
+    }
+    if(!jeton || !nrep.value.trim()){
+      chargerDefi().then(function(){
+        note("Encore une petite question, et c'est parti.", "#A16A22"); nrep.focus();
+      }).catch(function(){
+        note("L'envoi a échoué. Réessayez, ou écrivez-moi via le formulaire de contact.", "#A16A22");
+      });
+      return;
     }
     var label = nbtn.textContent;
     nbtn.disabled = true; nbtn.textContent = "Envoi…";
-    nnote.textContent = "Envoi en cours…"; nnote.style.color = "#67757F";
+    note("Envoi en cours…", "#67757F");
 
     fetch('/api/extrait', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: email, 'bot-field': document.getElementById('newsHp').value })
+      body: JSON.stringify({
+        email: email, jeton: jeton, reponse: nrep.value.trim(),
+        'bot-field': document.getElementById('newsHp').value
+      })
     })
-    .then(function(r){ if(!r.ok) throw new Error('http'); return r.json(); })
-    .then(function(){
-      versSheet({ type:'prologue', email: email, source:'site-extrait-10-pages' });
-      nnote.textContent = "C'est parti, les 10 pages viennent d'arriver dans votre boîte (pensez aux indésirables).";
-      nnote.style.color = "#255C82";
-      nform.reset();
+    .then(function(r){ return r.json(); })
+    .then(function(rep){
+      if(!rep.ok){
+        if(rep.defi) poserDefi(rep.defi);
+        note(rep.error || "L'envoi a échoué. Réessayez.", "#A16A22");
+        return;
+      }
+      if(rep.envoye){
+        versSheet({ type:'prologue', email: email, source:'site-extrait-10-pages' });
+        note("C'est parti, les 10 pages viennent d'arriver dans votre boîte (pensez aux indésirables).", "#255C82");
+      } else {
+        note("Vos 10 pages sont prêtes : ", "#255C82");
+        var lien = document.createElement('a');
+        lien.href = rep.pdf; lien.target = '_blank'; lien.rel = 'noopener';
+        lien.textContent = "ouvrir le PDF"; lien.style.textDecoration = 'underline';
+        nnote.appendChild(lien);
+      }
+      nform.reset(); jeton = null;
+      document.getElementById('newsDefi').hidden = true;
     })
     .catch(function(){
-      nnote.textContent = "L'envoi a échoué. Réessayez, ou écrivez-moi via le formulaire de contact.";
-      nnote.style.color = "#A16A22";
+      note("L'envoi a échoué. Réessayez, ou écrivez-moi via le formulaire de contact.", "#A16A22");
     })
     .then(function(){ nbtn.disabled = false; nbtn.textContent = label; });
   });
